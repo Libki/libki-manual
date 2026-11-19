@@ -610,6 +610,63 @@ Keys have a human-readable note (to indicate their purpose) and a Type (PrintMan
 
 Closing hours are a way to prevent users from starting a session that will be cut short by the closing of the location he or she is at. Closing hours can be set on a site-wide basis, or on a per-location basis. If a given location has no closing hours set, that location will use the _All locations_ closing hours.
 
+=== Identity providers
+
+Staff can log in to the administration interface with an OpenID Connect identity provider, such as Google Workspace or Microsoft Entra, instead of a Libki password. Each enabled provider adds a _Log in with ..._ button to the administration log in page. The username and password form stays available. Identity providers are for staff only, patrons and Libki clients keep logging in as before.
+
+Superadmins manage the providers of their instance under _More > Identity providers_. Each provider has:
+
+* Description: the text on the log in button.
+* Code: lower case letters, numbers and underscores. It is part of the redirect URI.
+* Issuer: the issuer from the provider's OpenID Connect discovery document. Libki reads the rest of the configuration from `<issuer>/.well-known/openid-configuration`. The issuer and the endpoints in the discovery document must use `https`.
+* Client ID and client secret: from the application registered with the provider. The secret is never shown again after saving, leave it empty to keep the current one.
+* Scope: `openid email profile` if left empty.
+* Require a verified email address: on by default, Libki then refuses a log in unless the provider says the email address is verified. Turn it off only for a provider that never says so, see Microsoft Entra below.
+* Domains: the email domains allowed to log in with this provider, or `*` for any domain. An email address must match a domain rule to log in.
+
+Each domain rule has a role and an auto register option:
+
+* With auto register, a Libki user is created on the first log in, with the email address as username and the rule's role (_Administrator_ or _Super administrator_). After that, roles are managed on the user as usual.
+* Without auto register, a superadmin must first create the user with the email address as username and give it the admin role.
+
+On the first log in, the Libki user is linked to the provider's identifier for that person, later log ins find the user by that link. A user created through a provider has no usable password and cannot have one set. Disabled users and users without the admin role cannot log in.
+
+If someone's account at the provider is deleted and created again, the provider sends a new identifier and the log in is refused because the Libki user is linked to the old one. Click _Users_ next to the provider and _Unlink_ the user, the next log in links the user with that email address again.
+
+==== Registering Libki with the provider
+
+Every provider needs the redirect URI shown on the _Identity providers_ page registered as an authorized redirect URI. It looks like `https://libki.mylibrary.org/administration/login/oidc/<code>`. It must use the hostname staff use to reach the administration interface, so the reverse proxy must pass that hostname to Libki, for example with `RequestHeader set X-Request-Base "https://libki.mylibrary.org"`.
+
+Google Workspace::
+In the Google Cloud console, create an OAuth client ID of type _Web application_ and add the redirect URI. Use the issuer `https://accounts.google.com`. Set the OAuth consent screen to _Internal_ so only accounts of your Workspace can log in.
+
+Microsoft Entra::
+Register a single tenant application with a _Web_ redirect URI and create a client secret. Use the issuer `https://login.microsoftonline.com/<tenant id>/v2.0` and turn off _Require a verified email address_, Microsoft never sends `email_verified`. The tenant's administrators control the email addresses of its users, so only do this with the issuer of your own tenant, never with the `common` or `organizations` issuers.
+
+==== Providers shared by every instance
+
+A provider with no instance is offered on every instance of the server, for example so a hosting company's staff can log in to all the libraries it hosts. These are managed with `script/administration/identity_provider.pl`:
+
+```
+./script/administration/identity_provider.pl --save --code google --description "Google" \
+    --issuer https://accounts.google.com --client-id ID --client-secret SECRET
+./script/administration/identity_provider.pl --add-domain --code google \
+    --domain mycompany.com --role superadmin --auto-register
+./script/administration/identity_provider.pl --list
+```
+
+Pass `--instance` to manage the providers of one instance instead. Each instance's redirect URI must be registered with the shared provider.
+
+A provider set up for an instance replaces a shared provider with the same code. To turn a shared provider off for one instance, add a provider with its code on that instance and leave it disabled.
+
+Use `--no-require-verified-email` for a Microsoft Entra provider, and `--unlink --code <code> --username <email address>` to unlink a user. For a shared provider, add `--user-instance <instance>` to unlink the user on one instance only.
+
+==== Troubleshooting
+
+When a log in fails, the log in page shows a short message and the Libki log has the details, in a line starting with `OIDC log in with identity provider`.
+
+To try identity providers on a development server with a provider that only serves `http`, set the `LIBKI_OIDC_ALLOW_HTTP` environment variable. Never set it in production.
+
 === Print management
 
 Print management in Libki can be done using two different backends: Libki Print Manager or CUPS.
