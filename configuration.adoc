@@ -319,6 +319,7 @@ deny_on:
   - recall_privileges_denied
   - excessive_outstanding_fines
 deny_on_field: "AB:This is the reason we are denying you"
+deny_on_field: "AF:Your library card has expired.:EXPIRE"
 category_field: PC
 birthdate_field: PB
 pattern_personal_name: ","
@@ -340,7 +341,7 @@ The SIP section requires the following parameters:
 * enable_split_message: IF thie server supports split messages you can enable this. This should be set to 0 for Koha.
 * fee_limit: As notated, this can be a set number or a SIP field to check. If the fee limit is exceeded, the user login will be denied.
 * deny_on: This can be repeated to deny logins based on the patron information flags detailed in the SIP2 protocol specification.
-* deny_on_field: This can be repeated to deny logins if the Specified field does not have a value of "Y".
+* deny_on_field: This can be repeated to deny logins in certain conditions. Supports syntax of _<Field>:<Message>_, which will deny logins when _<Field>_ is not "Y". Also supports _<Field>:<Message>:<Value>_, which will deny logins when _<Field>_ matches _<Value>_.
 * skip_import_personal_name: If enabled, first and last names of patrons will not be pulled from the patron information response and stored in the database
 * hold_notification: If set to 0, disables patron hold notifications
 
